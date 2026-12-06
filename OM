@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ஓம் (OM) - தமிழ் AI</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #111315;
+            color: #ffffff;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .app-box {
+            width: 100%;
+            max-width: 520px;
+            height: 85vh;
+            background-color: #1b1e23;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        }
+        .header {
+            background-color: #23272e;
+            padding: 16px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #00e676;
+            border-bottom: 1px solid #2f343d;
+        }
+        .chat-area {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .message {
+            max-width: 82%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            line-height: 1.5;
+            font-size: 15px;
+            white-space: pre-wrap;
+        }
+        .user-msg {
+            background-color: #0066ff;
+            color: #ffffff;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .om-msg {
+            background-color: #2a2f38;
+            color: #f1f3f5;
+            align-self: flex-start;
+            border-left: 4px solid #00e676;
+            border-bottom-left-radius: 4px;
+        }
+        .input-area {
+            display: flex;
+            padding: 12px;
+            background-color: #23272e;
+            border-top: 1px solid #2f343d;
+            gap: 10px;
+        }
+        #userInput {
+            flex: 1;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid #3a404a;
+            background-color: #14171a;
+            color: #ffffff;
+            font-size: 15px;
+            outline: none;
+        }
+        #userInput:focus {
+            border-color: #00e676;
+        }
+        #sendBtn {
+            padding: 0 20px;
+            border-radius: 8px;
+            border: none;
+            background-color: #00e676;
+            color: #0b0d0e;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        #sendBtn:hover {
+            background-color: #00c864;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-box">
+    <div class="header">ஓம் (OM)</div>
+    <div class="chat-area" id="chatArea">
+        <div class="message om-msg">வணக்கம்! என் பெயர் ஓம். உங்களுக்கு என்ன கேள்வி இருந்தாலும் கேளுங்க, நான் தமிழ்ல சொல்றேன்.</div>
+    </div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="உங்க கேள்வியை இங்க டைப் பண்ணுங்க..." onkeydown="if(event.key === 'Enter') askOM()">
+        <button id="sendBtn" onclick="askOM()">அனுப்பு</button>
+    </div>
+</div>
+
+<script>
+    const GEMINI_API_KEY = "AQ.Ab8RN6Lia7ufG6CMmo5IzoToNrt3BKyRQYLJ3SXvPE__2ECn8Q";
+
+    const SYSTEM_PROMPT = "உன் பெயர் ஓம் (OM). நீ எந்தக் கேள்வி கேட்டாலும் முழுக்க முழுக்கத் தமிழில் மட்டுமே பதில் சொல்ல வேண்டும். இயல்பாகவும் தெளிவாகவும் பதில் சொல்.";
+
+    async function askOM() {
+        const inputEl = document.getElementById("userInput");
+        const chatArea = document.getElementById("chatArea");
+        const question = inputEl.value.trim();
+
+        if (!question) return;
+
+        chatArea.innerHTML += `<div class="message user-msg">${escapeHTML(question)}</div>`;
+        inputEl.value = "";
+        chatArea.scrollTop = chatArea.scrollHeight;
+
+        const loadingId = "om-loading-" + Date.now();
+        chatArea.innerHTML += `<div class="message om-msg" id="${loadingId}">ஓம் யோசிக்கிறார்...</div>`;
+        chatArea.scrollTop = chatArea.scrollHeight;
+
+        try {
+            const response = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        system_instruction: {
+                            parts: [{ text: SYSTEM_PROMPT }]
+                        },
+                        contents: [
+                            {
+                                parts: [{ text: question }]
+                            }
+                        ]
+                    })
+                }
+            );
+
+            const data = await response.json();
+            const reply =
+                data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+                "மன்னிக்கவும், இப்போ பதில் எடுக்க முடியல. கொஞ்ச நேரம் கழிச்சு முயற்சி பண்ணுங்க.";
+
+            document.getElementById(loadingId).innerText = reply;
+
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(reply);
+                utterance.lang = "ta-IN";
+                window.speechSynthesis.speak(utterance);
+            }
+        } catch (err) {
+            document.getElementById(loadingId).innerText =
+                "இணைப்புல சின்ன சிக்கல் இருக்கு. API Key சரியா இருக்கான்னு பாருங்க.";
+        }
+
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function escapeHTML(str) {
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>
